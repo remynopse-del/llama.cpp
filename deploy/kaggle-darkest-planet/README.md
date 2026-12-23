@@ -43,6 +43,18 @@ The first download can be several gigabytes. If model loading runs out of memory
 - The notebook tunnels only the password-protected Gradio interface; it does not intentionally expose the raw llama.cpp API port.
 - Stop the Kaggle session when finished to avoid wasting GPU quota.
 
+## Why inference runs on Kaggle, not a Hugging Face Space
+
+Hugging Face's current free plan allows Static Spaces, while normal Gradio and
+Docker Spaces require a paid plan. Free ZeroGPU Spaces are available only to
+eligible personal accounts and are limited to the Gradio SDK with a
+PyTorch-oriented execution model. That is not a verified drop-in host for this
+llama.cpp GGUF server, so this deployment uses Kaggle for inference and
+Hugging Face only as the public model-file source.
+
+- https://huggingface.co/docs/hub/spaces-overview
+- https://huggingface.co/docs/hub/spaces-zerogpu
+
 ## Sources
 
 - https://www.kaggle.com/docs/notebooks
