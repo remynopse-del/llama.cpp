@@ -182,7 +182,7 @@ jobs:
           trap cleanup EXIT
           for attempt in $(seq 1 540); do
             if grep -q "YOUR ANDROID CHAT LINK:" "${LOG_FILE}"; then
-              CHAT_URL="$(grep -Eo 'https://[a-z0-9-]+\\.trycloudflare\\.com' "${LOG_FILE}" | tail -n 1 || true)"
+              CHAT_URL="$(grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' "${LOG_FILE}" | tail -n 1 || true)"
               if [ -n "${CHAT_URL}" ]; then
                 {
                   echo "## Gemma Android chat is running on Kaggle"
