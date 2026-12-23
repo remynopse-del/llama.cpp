@@ -30,6 +30,29 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Validate notebook before using GPU quota
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          path = pathlib.Path("deploy/gemma-android/notebooks/gemma_android_kaggle.ipynb")
+          notebook = json.loads(path.read_text(encoding="utf-8"))
+          assert notebook.get("nbformat") == 4, "Expected a Jupyter notebook v4"
+          code_cells = [c for c in notebook.get("cells", []) if c.get("cell_type") == "code"]
+          assert code_cells, "Notebook contains no code cells"
+          for index, cell in enumerate(code_cells, 1):
+              source = cell.get("source", [])
+              source = "".join(source) if isinstance(source, list) else source
+              compile(source, f"{path}:code-cell-{index}", "exec")
+          all_source = "\n".join(
+              "".join(c.get("source", [])) if isinstance(c.get("source", []), list) else c.get("source", "")
+              for c in notebook.get("cells", [])
+          )
+          required = ["-DGGML_CUDA_NO_VMM=ON", "MODEL_URL", "llama-server", "trycloudflare.com"]
+          missing = [item for item in required if item not in all_source]
+          assert not missing, f"Notebook missing required deployment elements: {missing}"
+          print(f"Notebook valid: {len(code_cells)} Python cells compiled; deployment checks passed.")
+          PY
+
       - name: Install Kaggle CLI
         run: python -m pip install --upgrade kaggle
 
