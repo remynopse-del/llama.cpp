@@ -50,7 +50,7 @@ The quick tunnel URL is publicly reachable while active. Keep the password priva
 
 ## Automated Kaggle deployment (GitHub Actions)
 
-The repository includes `.github/workflows/kaggle-gemma-deploy.yml`. A normal push validates the notebook and publishes it privately without consuming GPU quota. A manual workflow run with `launch_server=true` creates a private runtime-secrets dataset, launches the notebook on a Kaggle T4 GPU, follows live Kaggle logs, and captures the temporary Android URL.
+The repository includes `.github/workflows/kaggle-gemma-deploy.yml`. A normal push validates the notebook and publishes it privately without consuming GPU quota. A manual workflow run with `launch_server=true` (or a commit to `deploy/gemma-android/LAUNCH_SERVER`) creates a private runtime-secrets dataset, launches the notebook on a Kaggle T4 GPU, follows live Kaggle logs, and captures the temporary Android URL.
 
 ### One-time setup
 
@@ -66,7 +66,7 @@ The workflow packages the chat password (and optional GitHub sync token) into a 
 ### Launch
 
 1. After saving the three required GitHub secrets, open [GitHub Actions](https://github.com/remynopse-del/llama.cpp/actions/workflows/kaggle-gemma-deploy.yml).
-2. Choose **Run workflow**, select branch `gemma-android-deploy`, set `launch_server` to **true**, and run it.
+2. Either choose **Run workflow**, select branch `gemma-android-deploy`, set `launch_server` to **true**, and run it, or tell me once the secrets are saved and I can trigger the launch by committing the launch marker file.
 3. The workflow checks Kaggle GPU quota, updates the private secrets dataset, starts the Kaggle GPU run, and waits for the live Cloudflare URL.
 4. Open the URL from the completed workflow summary on your Android phone. Enter the password you saved as `CHAT_PASSWORD`.
 5. Stop the Kaggle notebook run when finished. The chat URL is temporary and cannot survive the Kaggle job ending.
