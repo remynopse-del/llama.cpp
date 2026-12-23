@@ -33,6 +33,16 @@ jobs:
         with:
           ref: gemma-android-deploy
 
+      - name: Detect recovery-only marker
+        id: mode
+        run: |
+          if grep -qx 'RECOVER_EXISTING' deploy/gemma-android/LAUNCH_SERVER; then
+            echo "recover=true" >> "$GITHUB_OUTPUT"
+            echo "Reusing the existing Kaggle notebook run; do not launch another GPU job."
+          else
+            echo "recover=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -87,7 +97,7 @@ jobs:
           kaggle quota
 
       - name: Create or update private Kaggle runtime-secrets dataset
-        if: ${{ env.LAUNCH_SERVER == 'true' }}
+        if: ${{ env.LAUNCH_SERVER == 'true' && steps.mode.outputs.recover != 'true' }}
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
@@ -160,7 +170,7 @@ jobs:
           kaggle kernels push --path .kaggle-deploy --no-run
 
       - name: Launch Kaggle GPU server for up to 12 hours
-        if: ${{ env.LAUNCH_SERVER == 'true' }}
+        if: ${{ env.LAUNCH_SERVER == 'true' && steps.mode.outputs.recover != 'true' }}
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
@@ -215,7 +225,7 @@ jobs:
           exit 1
 
       - name: Publishing handoff
-        if: ${{ success() && env.LAUNCH_SERVER != 'true' }}
+        if: ${{ success() && env.LAUNCH_SERVER != 'true' && steps.mode.outputs.recover != 'true' }}
         env:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
         run: |
