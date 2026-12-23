@@ -7,7 +7,6 @@ on:
       - gemma-android-deploy
     paths:
       - 'deploy/gemma-android/notebooks/gemma_android_kaggle.ipynb'
-      - '.github/workflows/kaggle-gemma-deploy.yml'
 
 permissions:
   contents: read
@@ -90,7 +89,7 @@ jobs:
             STATUS="$(kaggle kernels status "${KERNEL}" 2>&1 || true)"
             SAFE_STATUS="$(printf '%s' "${STATUS}" | tail -n 1 | cut -c1-180)"
             echo "Poll ${attempt}/180: ${SAFE_STATUS}"
-            if printf '%s' "${STATUS}" | grep -Eiq 'COMPLETE|SUCCEEDED|SUCCESS'; then
+            if printf '%s' "${STATUS}" | grep -Eiq '(^|[^A-Z])(COMPLETE|SUCCEEDED|SUCCESS)([^A-Z]|$)'; then
               echo "Kaggle reports the notebook execution completed."
               exit 0
             fi
