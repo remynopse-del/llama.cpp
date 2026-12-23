@@ -1,0 +1,73 @@
+name: Recover Gemma Android chat URL
+
+on:
+  push:
+    branches:
+      - gemma-android-deploy
+    paths:
+      - '.github/workflows/recover-gemma-android.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kaggle-gemma-url-recovery
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Kaggle CLI
+        run: python -m pip install --upgrade kaggle
+
+      - name: Read status and recover the existing chat URL
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KAGGLE_API_TOKEN:-}" ] || [ -z "${KAGGLE_USERNAME:-}" ]; then
+            echo "::error::Kaggle credentials are missing from repository Actions secrets."
+            exit 1
+          fi
+          KERNEL="${KAGGLE_USERNAME}/gemma-4-e4b-android-chat"
+          echo "Checking the existing Kaggle notebook; this workflow does not launch or restart a GPU job."
+          kaggle kernels status "${KERNEL}" || true
+          LOG_FILE="${RUNNER_TEMP}/kaggle-existing-kernel.log"
+          timeout 900s kaggle kernels logs "${KERNEL}" --follow > "${LOG_FILE}" 2>&1 &
+          FOLLOW_PID=$!
+          trap 'kill "${FOLLOW_PID}" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 180); do
+            if grep -q "YOUR ANDROID CHAT LINK:" "${LOG_FILE}"; then
+              CHAT_URL="$(grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' "${LOG_FILE}" | tail -n 1 || true)"
+              if [ -n "${CHAT_URL}" ]; then
+                {
+                  echo "## Existing Gemma Android chat URL"
+                  echo ""
+                  echo "${CHAT_URL}"
+                  echo ""
+                  echo "Sign in using the password saved in the CHAT_PASSWORD GitHub secret."
+                  echo "This link is temporary and is available only while the Kaggle session and tunnel remain active."
+                } >> "${GITHUB_STEP_SUMMARY}"
+                echo "::notice title=Android chat URL recovered::${CHAT_URL}"
+                exit 0
+              fi
+            fi
+            STATUS="$(kaggle kernels status "${KERNEL}" 2>&1 || true)"
+            if echo "${STATUS}" | grep -Eqi 'error|failed|cancelled|complete'; then
+              echo "${STATUS}"
+              break
+            fi
+            sleep 5
+          done
+          echo "No URL was found in the existing run's logs yet. Last available log output:"
+          tail -n 120 "${LOG_FILE}" || true
+          echo "The existing notebook was not restarted by this recovery workflow."
+          exit 1
