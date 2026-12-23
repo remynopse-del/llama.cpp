@@ -131,6 +131,7 @@ jobs:
           fi
 
       - name: Prepare private Kaggle notebook metadata
+        if: ${{ steps.mode.outputs.recover != 'true' }}
         env:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
           LAUNCH_SERVER: ${{ env.LAUNCH_SERVER }}
