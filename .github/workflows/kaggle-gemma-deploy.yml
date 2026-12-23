@@ -33,7 +33,7 @@ jobs:
       - name: Validate notebook before using GPU quota
         run: |
           python - <<'PY'
-          import json, pathlib
+          import ast, json, pathlib
           path = pathlib.Path("deploy/gemma-android/notebooks/gemma_android_kaggle.ipynb")
           notebook = json.loads(path.read_text(encoding="utf-8"))
           assert notebook.get("nbformat") == 4, "Expected a Jupyter notebook v4"
@@ -42,7 +42,7 @@ jobs:
           for index, cell in enumerate(code_cells, 1):
               source = cell.get("source", [])
               source = "".join(source) if isinstance(source, list) else source
-              compile(source, f"{path}:code-cell-{index}", "exec")
+              compile(source, f"{path}:code-cell-{index}", "exec", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
           all_source = "\n".join(
               "".join(c.get("source", [])) if isinstance(c.get("source", []), list) else c.get("source", "")
               for c in notebook.get("cells", [])
