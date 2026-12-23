@@ -11,6 +11,29 @@ function json(data, status = 200) {
   });
 }
 
+function extractReply(result) {
+  const candidates = [
+    result?.response,
+    result?.output_text,
+    result?.choices?.[0]?.message?.content,
+    result?.choices?.[0]?.text,
+    result?.result?.response,
+    result?.result?.output_text,
+    result?.result?.choices?.[0]?.message?.content
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
+    if (Array.isArray(candidate)) {
+      const text = candidate
+        .map(part => typeof part === "string" ? part : part?.text || part?.content || "")
+        .join("")
+        .trim();
+      if (text) return text;
+    }
+  }
+  return "";
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -51,9 +74,20 @@ export default {
       const result = await env.AI.run(MODEL, {
         messages,
         max_tokens: 1024,
-        temperature: 0.7
+        temperature: 0.7,
+        chat_template_kwargs: { enable_thinking: false }
       });
-      return json({ reply: result.response || result.output_text || "The model returned an empty response." });
+      const reply = extractReply(result);
+      if (!reply) {
+        console.error("Workers AI returned no text", JSON.stringify({
+          keys: Object.keys(result || {}),
+          choices: result?.choices?.length || 0,
+          usage: result?.usage || null,
+          finish_reason: result?.choices?.[0]?.finish_reason || null
+        }));
+        return json({ error: "Gemma returned no visible text. Please try again; if it repeats, the model response format needs further adjustment." }, 502);
+      }
+      return json({ reply });
     } catch (error) {
       console.error("Workers AI request failed", error?.message || "unknown error");
       return json({ error: "The model is temporarily unavailable or the free daily allowance has been reached." }, 503);
