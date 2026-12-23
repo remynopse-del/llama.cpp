@@ -22,11 +22,12 @@ Selected file:
 gemma-4-E4B-it-ultra-uncensored-heretic-Q4_K_M.gguf (about 5.34 GB).
 
 ## Start
-1. Open the notebook: notebooks/gemma_android_kaggle.ipynb.
-2. In Kaggle, create a new notebook and import/upload this .ipynb file from GitHub (or download it first).
-3. Set Internet = On and Accelerator = GPU.
-4. Run the cells from top to bottom.
-5. Open the generated trycloudflare.com link on Android and enter the one-session password printed by the notebook.
+1. Publish the notebook to your Kaggle account using the GitHub Actions workflow below, or import the `.ipynb` file manually.
+2. Open the private notebook in the Kaggle editor and click **Edit** if it opens in viewer mode.
+3. In notebook settings, set Internet = On and Accelerator = GPU.
+4. Use **Run All** in the interactive editor. Do not use **Save & Run All** for the live chat server.
+5. The final cell stays running to keep llama-server and the Cloudflare tunnel alive. Open the generated trycloudflare.com link on Android and enter the one-session password printed by the notebook.
+6. When finished, interrupt the final cell / stop the interactive session to release GPU resources.
 
 The notebook downloads/builds the runtime on each fresh Kaggle session. The GGUF is not committed to GitHub.
 
@@ -40,7 +41,7 @@ The quick tunnel URL is publicly reachable while active. Keep the generated pass
 
 ## Automated Kaggle deployment (GitHub Actions)
 
-The repository now includes `.github/workflows/kaggle-gemma-deploy.yml`. It can submit this notebook to your Kaggle account, request the T4 GPU and internet access, and monitor the Kaggle run.
+The repository now includes `.github/workflows/kaggle-gemma-deploy.yml`. It validates the notebook, checks Kaggle authentication and displays your remaining GPU quota, then uploads the notebook as a private Kaggle notebook **without starting a batch GPU run**.
 
 ### One-time account setup
 
@@ -49,17 +50,15 @@ The repository now includes `.github/workflows/kaggle-gemma-deploy.yml`. It can 
 3. Add these two **repository secrets**:
    - `KAGGLE_API_TOKEN`: the API token generated in Kaggle. Never commit it or paste it into chat.
    - `KAGGLE_USERNAME`: your Kaggle account username/handle (not your email address).
-4. Open [GitHub Actions](https://github.com/remynopse-del/llama.cpp/actions), select **Deploy Gemma Android chat to Kaggle**, and choose **Run workflow** on branch `gemma-android-deploy`.
+4. Open [GitHub Actions](https://github.com/remynopse-del/llama.cpp/actions), select **Publish Gemma Android notebook to Kaggle**, and choose **Run workflow** on branch `gemma-android-deploy`.
 
-After setup, pushing a change to the deployment notebook on this branch also triggers the workflow. The workflow uses a private Kaggle notebook. It deliberately does not copy the temporary chat password into GitHub logs or artifacts because this GitHub repository is public.
-
-When the workflow reports that the notebook run has completed, open the private Kaggle notebook and inspect its final cell output for the temporary Android chat URL and one-session password. Keep the Kaggle session open while using the phone link. The URL/password are temporary and are not published by GitHub Actions.
+After setup, pushing a change to the deployment notebook on this branch also triggers the workflow. The workflow creates/updates a private Kaggle notebook and does not start a GPU job. Once it succeeds, open the Kaggle notebook link from the GitHub Actions summary, enter the interactive editor, and run the cells. The notebook prints the temporary Android chat URL and one-session password when the tunnel is ready.
 
 ### What the automation can and cannot do
 
-- GitHub Actions can upload/update the Kaggle notebook, start a GPU run, and poll the run status.
-- Before uploading, the workflow authenticates to Kaggle and prints your current weekly GPU/TPU quota so you can see whether a run is likely to fit the remaining allowance.
+- GitHub Actions can validate and upload/update the Kaggle notebook. It does not launch the live GPU session; you start that in Kaggle's interactive editor.
+- Before uploading, the workflow authenticates to Kaggle and prints your current weekly GPU/TPU quota. Publishing the notebook does not consume GPU runtime.
 - Kaggle's API token and username must be added by you once in GitHub repository secrets; this repository integration cannot create or read those secrets.
 - The GitHub workflow cannot guarantee GPU availability or bypass Kaggle's free quota/session limits.
-- The notebook's temporary Cloudflare tunnel is not permanent hosting. The private Kaggle notebook remains the place to retrieve the live link and password.
+- Kaggle's public API supports saving/running notebook versions, but that batch execution is not a persistent interactive server session. The live chat requires an interactive Kaggle editor session. The final cell intentionally stays active; this uses GPU quota until you interrupt it. The temporary Cloudflare tunnel is not permanent hosting.
 
