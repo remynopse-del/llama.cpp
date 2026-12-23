@@ -21,6 +21,17 @@ The supplied owner string Scofox2-1 could not be verified. The notebook therefor
 Selected file:
 gemma-4-E4B-it-ultra-uncensored-heretic-Q4_K_M.gguf (about 5.34 GB).
 
+## Kaggle-native research and automation
+
+The notebook now installs the open-source [Crawl4AI](https://github.com/unclecode/crawl4ai) package inside Kaggle (pinned to 0.9.6) and crawls the official Crawl4AI, llama.cpp, Kaggle CLI/notebook, and Cloudflare tunnel documentation before building the model. This uses the self-hosted Python library; it does not require Crawl4AI Cloud or a Crawl4AI API key. Markdown results and a manifest are saved under `/kaggle/working/crawl4ai-research`.
+
+Optional GitHub report sync:
+1. In Kaggle, open **Add-ons → Secrets** for this notebook.
+2. Add a secret named `GITHUB_TOKEN` containing a fine-grained GitHub token with **Contents: Read and write** access to `remynopse-del/llama.cpp`.
+3. The notebook will publish a small Crawl4AI run report to `deploy/gemma-android/reports/crawl4ai-latest.md` on branch `gemma-android-deploy`. The token is read from Kaggle Secrets and is never printed or written into notebook source. Without this secret, research remains in `/kaggle/working`.
+
+The Kaggle notebook is the execution environment for crawling, compiling, model download, inference server, gateway, tunnel, and health checks. The one-time account authorization and starting of the Kaggle session still require access to your Kaggle account; Kaggle does not let an outside assistant silently enter your account or bypass its GPU limits.
+
 ## Start
 1. Publish the notebook to your Kaggle account using the GitHub Actions workflow below, or import the `.ipynb` file manually.
 2. Open the private notebook in the Kaggle editor and click **Edit** if it opens in viewer mode.
