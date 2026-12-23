@@ -7,7 +7,7 @@ This adds a separate deployment kit to the existing llama.cpp fork. It does not 
 - Downloads the Q4_K_M GGUF from the verified Hugging Face bucket.
 - Runs a small Node.js mobile chat gateway in front of llama.cpp.
 - Opens a temporary Cloudflare Quick Tunnel so the Android browser can reach the chat page.
-- Protects chat requests with a one-session password printed by the notebook.
+- Protects chat requests with a password stored in a private Kaggle runtime-secrets dataset.
 
 ## Important limits
 Kaggle GPU sessions are temporary and quota-limited. The phone chat link works only while the notebook session and tunnel remain active. Do not use this as a permanent public hosting service. Stop the Kaggle session when finished. GPU availability varies.
@@ -26,9 +26,8 @@ gemma-4-E4B-it-ultra-uncensored-heretic-Q4_K_M.gguf (about 5.34 GB).
 The notebook now installs the open-source [Crawl4AI](https://github.com/unclecode/crawl4ai) package inside Kaggle (pinned to 0.9.6) and crawls the official Crawl4AI, llama.cpp, Kaggle CLI/notebook, and Cloudflare tunnel documentation before building the model. This uses the self-hosted Python library; it does not require Crawl4AI Cloud or a Crawl4AI API key. Markdown results and a manifest are saved under `/kaggle/working/crawl4ai-research`.
 
 Optional GitHub report sync:
-1. In Kaggle, open **Add-ons → Secrets** for this notebook.
-2. Add a secret named `GITHUB_TOKEN` containing a fine-grained GitHub token with **Contents: Read and write** access to `remynopse-del/llama.cpp`.
-3. The notebook will publish a small Crawl4AI run report to `deploy/gemma-android/reports/crawl4ai-latest.md` on branch `gemma-android-deploy`. The token is read from Kaggle Secrets and is never printed or written into notebook source. Without this secret, research remains in `/kaggle/working`.
+1. Add `GITHUB_SYNC_TOKEN` as a GitHub Actions secret, using a fine-grained token with **Contents: Read and write** access to `remynopse-del/llama.cpp`.
+2. The launch workflow includes it in the private Kaggle runtime-secrets dataset. The notebook can then publish a small Crawl4AI run report to `deploy/gemma-android/reports/crawl4ai-latest.md` on branch `gemma-android-deploy`. The token is never printed or written into notebook source. Without this optional secret, research remains in `/kaggle/working`.
 
 The Kaggle notebook is the execution environment for crawling, compiling, model download, inference server, gateway, tunnel, and health checks. GitHub Actions acts only as the authenticated trigger and log watcher; all crawling, compilation, model inference, and serving run on Kaggle. The Kaggle API supports launching notebook versions and streaming their live logs. The notebook's final cell intentionally remains active, so the batch run can serve the temporary chat while Kaggle's GPU runtime is active.
 
@@ -39,7 +38,7 @@ The Kaggle notebook is the execution environment for crawling, compiling, model 
 4. Open the URL from the GitHub Actions run summary on Android and enter the value you set in the `CHAT_PASSWORD` secret.
 5. When finished, stop the Kaggle run from your Kaggle notebook page to release GPU resources. If left running, it will stop at Kaggle's runtime limit.
 
-The notebook downloads/builds the runtime on each fresh Kaggle session. The GGUF is not committed to GitHub.
+The notebook downloads/builds the runtime on each fresh Kaggle run. The GGUF is not committed to GitHub. For a manual editor run, attach the same private runtime-secrets dataset as an input before executing the cells.
 
 ### CUDA build compatibility
 The Kaggle build enables `GGML_CUDA_NO_VMM=ON`. This avoids a CMake configuration failure seen on some Kaggle images where `ggml-cuda` references `CUDA::cuda_driver` but CMake has not discovered that imported driver target. CUDA GPU compute remains enabled; llama.cpp's CUDA virtual-memory-management path is disabled for this deployment. The notebook also removes an incomplete CMake build directory before configuring again.
@@ -47,7 +46,7 @@ The Kaggle build enables `GGML_CUDA_NO_VMM=ON`. This avoids a CMake configuratio
 This mobile gateway currently provides **text chat only**. The source bucket also contains a multimodal projector, but this deployment does not download or configure it for image/audio input.
 
 ## Security
-The quick tunnel URL is publicly reachable while active. Keep the generated password private, do not share the link, and stop the notebook when finished. Do not put Hugging Face or GitHub tokens into notebook source code.
+The quick tunnel URL is publicly reachable while active. Keep the password private, do not share the link, and stop the notebook when finished. Do not put Hugging Face or GitHub tokens into notebook source code.
 
 ## Automated Kaggle deployment (GitHub Actions)
 
