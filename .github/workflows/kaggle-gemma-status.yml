@@ -1,4 +1,4 @@
-name: Kaggle Gemma kernel status
+name: Kaggle Gemma kernel status # live queue check
 
 on:
   push:
