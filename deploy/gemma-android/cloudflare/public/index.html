@@ -3,36 +3,118 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111827">
-<title>Gemma Android Chat</title>
+<meta name="theme-color" content="#101827">
+<title>Gemma Chat</title>
 <style>
-:root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#0b1220;color:#edf2f7}
-*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:flex;justify-content:center}
-main{width:min(100%,760px);min-height:100dvh;display:flex;flex-direction:column;padding:16px;gap:12px}
-header{padding:10px 2px}h1{font-size:1.25rem;margin:0 0 4px}small,.muted{color:#9ca3af}
-#messages{flex:1;display:flex;flex-direction:column;gap:10px;overflow:auto;padding:6px 0 18px}
-.msg{padding:12px 14px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;max-width:94%}
-.user{align-self:flex-end;background:#1d4ed8}.assistant{align-self:flex-start;background:#1f2937}
-form{display:flex;gap:8px;padding-bottom:env(safe-area-inset-bottom)}
-textarea{flex:1;min-height:54px;max-height:180px;resize:vertical;background:#111827;color:#fff;border:1px solid #374151;border-radius:12px;padding:12px;font:inherit}
-button{border:0;border-radius:12px;padding:0 18px;background:#2563eb;color:white;font-weight:650;font-size:1rem}
-button:disabled{opacity:.5}#status{min-height:1.3em;font-size:.9rem;color:#9ca3af}
-#login{display:flex;gap:8px}input{min-width:0;flex:1;background:#111827;color:white;border:1px solid #374151;border-radius:10px;padding:12px;font:inherit}
+:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#101827;color:#edf2f7;--panel:#172234;--line:#29384d;--muted:#91a0b5;--accent:#7c8cff;--user:#344b86}
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at 50% -25%,#26385a 0,transparent 52%),#101827}
+button,input,textarea{font:inherit}button{cursor:pointer}
+.app{width:min(100%,900px);height:100dvh;min-height:420px;margin:auto;display:flex;flex-direction:column;background:rgba(16,24,39,.84);border-inline:1px solid rgba(255,255,255,.035)}
+.topbar{height:68px;flex:none;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--line);background:rgba(18,29,46,.94);backdrop-filter:blur(18px)}
+.avatar{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,#9a8cff,#5579dd);font-weight:800;color:white;box-shadow:0 5px 18px #5368bd55}
+.brand{min-width:0;flex:1}.brand strong{display:block;font-size:15px;letter-spacing:.1px}.brand small{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;margin-top:3px}
+.dot{width:7px;height:7px;border-radius:50%;background:#48d5a0;box-shadow:0 0 10px #48d5a088}
+.iconbtn{width:40px;height:40px;border:1px solid var(--line);border-radius:13px;background:#1b293e;color:#dce6f5;font-size:20px}
+#messages{flex:1;overflow:auto;display:flex;flex-direction:column;gap:18px;padding:24px 16px 20px;scroll-behavior:smooth}
+.welcome{margin:auto;max-width:430px;text-align:center;padding:24px 12px 36px}.welcome .big{width:64px;height:64px;border-radius:22px;margin:0 auto 18px;font-size:28px}.welcome h1{font-size:24px;margin:0 0 8px;letter-spacing:-.6px}.welcome p{color:var(--muted);line-height:1.55;font-size:14px;margin:0}
+.msgrow{display:flex;gap:9px;align-items:flex-end;max-width:88%;animation:appear .18s ease-out}.msgrow.user{align-self:flex-end;flex-direction:row-reverse}.msgavatar{width:28px;height:28px;flex:none;border-radius:10px;display:grid;place-items:center;font-size:12px;font-weight:800;background:#354b79;color:#fff}.user .msgavatar{background:#5c6fc0}
+.bubble{min-width:0;padding:12px 15px;border-radius:18px 18px 18px 5px;background:#1d2b40;border:1px solid #2b3b52;color:#e9eff8;line-height:1.55;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.user .bubble{background:linear-gradient(145deg,#435b9e,#354b86);border-color:#586eae;border-radius:18px 18px 5px 18px;color:#fff}
+.bubble img{display:block;width:min(100%,440px);height:auto;border-radius:12px;margin-top:8px}.bubble.imagebubble{padding:8px}
+.meta{font-size:10px;color:#8d9bb0;margin:5px 4px 0}.user .meta{text-align:right}
+.typing{display:flex;gap:4px;padding:5px 2px}.typing i{width:6px;height:6px;background:#aab8d0;border-radius:50%;animation:pulse 1s infinite}.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+.composerwrap{flex:none;padding:10px 12px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:rgba(18,29,46,.97)}
+.modebar{display:flex;gap:8px;padding:0 2px 9px}.chip{border:1px solid var(--line);border-radius:999px;background:#1b293e;color:#aebbd0;padding:7px 12px;font-size:12px}.chip.active{background:#313f70;border-color:#6676c4;color:#fff}
+.composer{display:flex;align-items:flex-end;gap:8px;padding:8px;border-radius:20px;border:1px solid #35445c;background:#1a283c;box-shadow:0 8px 30px #0002}
+#prompt{flex:1;min-width:0;max-height:140px;min-height:42px;resize:none;border:0;outline:0;background:transparent;color:#f4f7fc;padding:10px 7px;line-height:1.4;font-size:14px}
+#prompt::placeholder{color:#8190a7}
+.send{width:42px;height:42px;flex:none;border:0;border-radius:14px;background:linear-gradient(145deg,#8995ff,#6176df);color:white;font-size:19px;font-weight:700}.send:disabled{opacity:.45}
+#status{min-height:17px;text-align:center;color:#8392a9;font-size:11px;padding-top:7px}
+#login{position:fixed;inset:0;z-index:5;background:#0b1220ed;display:grid;place-items:center;padding:24px}
+.loginbox{width:min(100%,360px);padding:25px;border:1px solid var(--line);border-radius:24px;background:#172337;box-shadow:0 20px 80px #0008}
+.loginbox h2{margin:0 0 7px;font-size:21px}.loginbox p{margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.5}
+#password{width:100%;padding:13px 14px;border-radius:13px;border:1px solid #3b4a61;background:#101a2a;color:white;outline:0;margin-bottom:10px}
+.primary{width:100%;padding:13px;border:0;border-radius:13px;background:linear-gradient(135deg,#8995ff,#6176df);color:white;font-weight:700}
 .hidden{display:none!important}
+@keyframes appear{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}@keyframes pulse{0%,80%,100%{opacity:.35;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
+@media(min-width:700px){.app{height:min(100dvh,980px);margin:0 auto;border-radius:0 0 20px 20px;overflow:hidden}.topbar{padding-inline:22px}#messages{padding-inline:26px}.composerwrap{padding-inline:22px}}
 </style>
 </head>
-<body><main>
-<header><h1>Gemma Android Chat</h1><small>Private text chat · Cloudflare-hosted Gemma</small></header>
-<section id="login"><input id="password" type="password" autocomplete="current-password" placeholder="Chat password"><button id="unlock">Unlock</button></section>
-<div id="status" role="status">Enter your chat password to begin.</div>
-<section id="messages" aria-live="polite"></section>
-<form id="chat" class="hidden"><textarea id="prompt" placeholder="Message Gemma…" required></textarea><button id="send" type="submit">Send</button></form>
+<body>
+<div class="app">
+<header class="topbar">
+  <div class="avatar">G</div>
+  <div class="brand"><strong>Gemma</strong><small><span class="dot"></span> AI assistant · Online</small></div>
+  <button class="iconbtn" id="newchat" aria-label="New chat" title="New chat">＋</button>
+</header>
+<section id="messages" aria-live="polite">
+  <div class="welcome" id="welcome"><div class="avatar big">G</div><h1>What can I help with?</h1><p>Chat with Gemma, ask questions, get ideas — or create an image from a description.</p></div>
+</section>
+<footer class="composerwrap">
+  <div class="modebar">
+    <button class="chip active" id="chatmode" type="button">✦ Chat</button>
+    <button class="chip" id="imagemode" type="button">▧ Create image</button>
+  </div>
+  <form class="composer" id="chat">
+    <textarea id="prompt" rows="1" placeholder="Message Gemma…" required></textarea>
+    <button class="send" id="send" type="submit" aria-label="Send">↑</button>
+  </form>
+  <div id="status" role="status">Your conversations stay in this browser tab.</div>
+</footer>
+</div>
+<section id="login">
+  <div class="loginbox"><div class="avatar" style="margin-bottom:16px">G</div><h2>Welcome back</h2><p>Enter your private chat password to continue.</p><input id="password" type="password" autocomplete="current-password" placeholder="Chat password"><button class="primary" id="unlock">Continue</button></div>
+</section>
 <script>
 const $=id=>document.getElementById(id);
-let password="",history=[];
+let password="",history=[],mode="chat",busy=false;
 function status(t){$("status").textContent=t}
-function add(role,content){const el=document.createElement("div");el.className="msg "+role;el.textContent=content;$("messages").append(el);$("messages").scrollTop=$("messages").scrollHeight}
-$("unlock").onclick=()=>{const value=$("password").value;if(!value){status("Enter your password.");return}password=value;$("login").classList.add("hidden");$("chat").classList.remove("hidden");status("Connected. Your password stays in this tab only.");$("prompt").focus()};
-$("chat").onsubmit=async e=>{e.preventDefault();const content=$("prompt").value.trim();if(!content)return;$("prompt").value="";$("send").disabled=true;history.push({role:"user",content});add("user",content);status("Gemma is thinking…");try{const res=await fetch("/api/chat",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+password},body:JSON.stringify({messages:history.slice(-20)})});const data=await res.json();if(!res.ok)throw new Error(data.error||"Request failed");const reply=data.reply||"(empty response)";history.push({role:"assistant",content:reply});add("assistant",reply);status("Ready.");}catch(err){history.pop();status(err.message+" You can try again.");}finally{$("send").disabled=false;$("prompt").focus()}};
+function scroll(){const m=$("messages");m.scrollTop=m.scrollHeight}
+function removeWelcome(){$("welcome")?.remove()}
+function add(role,content,kind="text"){
+  removeWelcome();
+  const row=document.createElement("div");row.className="msgrow "+(role==="user"?"user":"assistant");
+  const av=document.createElement("div");av.className="msgavatar";av.textContent=role==="user"?"Y":"G";
+  const wrap=document.createElement("div");wrap.style.minWidth="0";
+  const bubble=document.createElement("div");bubble.className="bubble"+(kind==="image"?" imagebubble":"");
+  if(kind==="image"){
+    const img=document.createElement("img");img.src=content;img.alt="AI generated image";img.loading="lazy";bubble.append(img);
+  }else bubble.textContent=content;
+  const meta=document.createElement("div");meta.className="meta";meta.textContent=role==="user"?"You":"Gemma";
+  wrap.append(bubble,meta);row.append(av,wrap);$("messages").append(row);scroll();
+}
+function typing(show){
+  $("typing")?.remove();if(!show)return;
+  const row=document.createElement("div");row.id="typing";row.className="msgrow assistant";
+  const av=document.createElement("div");av.className="msgavatar";av.textContent="G";
+  const b=document.createElement("div");b.className="bubble typing";b.innerHTML="<i></i><i></i><i></i>";
+  row.append(av,b);$("messages").append(row);scroll();
+}
+function setMode(next){mode=next;$("chatmode").classList.toggle("active",mode==="chat");$("imagemode").classList.toggle("active",mode==="image");$("prompt").placeholder=mode==="image"?"Describe the image you want to create…":"Message Gemma…";$("send").textContent=mode==="image"?"✦":"↑";$("prompt").focus()}
+$("chatmode").onclick=()=>setMode("chat");$("imagemode").onclick=()=>setMode("image");
+$("unlock").onclick=()=>{const v=$("password").value;if(!v){$("password").focus();return}password=v;$("login").classList.add("hidden");$("prompt").focus();status("Connected securely.")};
+$("password").addEventListener("keydown",e=>{if(e.key==="Enter")$("unlock").click()});
+$("newchat").onclick=()=>{history=[];$("messages").innerHTML='<div class="welcome" id="welcome"><div class="avatar big">G</div><h1>What can I help with?</h1><p>Chat with Gemma, ask questions, get ideas — or create an image from a description.</p></div>';status("New chat started.");$("prompt").focus()};
+$("prompt").addEventListener("input",()=>{const el=$("prompt");el.style.height="auto";el.style.height=Math.min(el.scrollHeight,140)+"px"});
+$("chat").onsubmit=async e=>{
+  e.preventDefault();if(busy)return;
+  const content=$("prompt").value.trim();if(!content)return;
+  busy=true;$("prompt").value="";$("prompt").style.height="auto";$("send").disabled=true;
+  add("user",content);typing(true);status(mode==="image"?"Creating your image…":"Gemma is thinking…");
+  try{
+    if(mode==="image"){
+      const res=await fetch("/api/generate",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+password},body:JSON.stringify({prompt:content})});
+      const data=await res.json();if(!res.ok)throw new Error(data.error||"Image generation failed");
+      $("typing")?.remove();add("assistant",data.image,"image");status("Image created. Try another description whenever you like.");
+    }else{
+      history.push({role:"user",content});
+      const res=await fetch("/api/chat",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+password},body:JSON.stringify({messages:history.slice(-20)})});
+      const data=await res.json();if(!res.ok)throw new Error(data.error||"Request failed");
+      const reply=data.reply||"I couldn't produce a response. Please try again.";history.push({role:"assistant",content:reply});
+      $("typing")?.remove();add("assistant",reply);status("Ready.");
+    }
+  }catch(err){$("typing")?.remove();if(mode==="chat"&&history.at(-1)?.role==="user")history.pop();status(err.message+" Please try again.");}
+  finally{busy=false;$("send").disabled=false;$("prompt").focus()}
+};
 </script>
-</main></body></html>
+</body></html>
