@@ -1,4 +1,4 @@
-name: Deploy Gemma Android chat to Kaggle
+name: Publish Gemma Android notebook to Kaggle
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 20
     steps:
       - name: Check out deployment branch
         uses: actions/checkout@v4
@@ -109,32 +109,7 @@ jobs:
             echo "::error::Add the KAGGLE_API_TOKEN repository secret before running this workflow."
             exit 1
           fi
-          kaggle kernels push --path .kaggle-deploy --accelerator NvidiaTeslaT4 --timeout 10800
-
-      - name: Monitor Kaggle execution
-        env:
-          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
-        run: |
-          set -euo pipefail
-          KERNEL="${KAGGLE_USERNAME}/gemma-4-e4b-android-chat"
-          echo "Monitoring private Kaggle kernel: ${KERNEL}"
-          for attempt in $(seq 1 180); do
-            STATUS="$(kaggle kernels status "${KERNEL}" 2>&1 || true)"
-            SAFE_STATUS="$(printf '%s' "${STATUS}" | tail -n 1 | cut -c1-180)"
-            echo "Poll ${attempt}/180: ${SAFE_STATUS}"
-            if printf '%s' "${STATUS}" | grep -Eiq '(^|[^A-Z])(COMPLETE|SUCCEEDED|SUCCESS)([^A-Z]|$)'; then
-              echo "Kaggle reports the notebook execution completed."
-              exit 0
-            fi
-            if printf '%s' "${STATUS}" | grep -Eiq 'ERROR|FAILED|CANCELLED'; then
-              echo "::error::Kaggle reported a failed or cancelled notebook run. Open the private Kaggle notebook to inspect its run log."
-              exit 1
-            fi
-            sleep 60
-          done
-          echo "::error::Timed out while waiting for Kaggle. Open the private Kaggle notebook to check whether the run is still active."
-          exit 1
+          kaggle kernels push --path .kaggle-deploy --no-run
 
       - name: Deployment handoff
         if: success()
@@ -142,13 +117,13 @@ jobs:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
         run: |
           {
-            echo "## Kaggle notebook submitted"
+            echo "## Notebook published to Kaggle"
             echo ""
             echo "Kaggle notebook: https://www.kaggle.com/code/${KAGGLE_USERNAME}/gemma-4-e4b-android-chat"
             echo ""
-            echo "Open the notebook and inspect the final cell output for the temporary Android chat URL and one-session password."
+            echo "The notebook was uploaded without starting a batch GPU run, so this workflow did not consume your Kaggle GPU runtime."
             echo ""
-            echo "The URL and password are deliberately not copied into GitHub Actions logs or artifacts because this repository is public."
+            echo "For the live Android chat, open the notebook in the Kaggle editor, enable Internet and GPU, then use Run All in the editor. Keep the final cell running while chatting; interrupt it when finished."
             echo ""
-            echo "Kaggle sessions and Cloudflare Quick Tunnels are temporary; the phone link is not permanent hosting."
+            echo "Do not use Save & Run All for the live server. The final cell is intentionally long-running and is designed for an interactive session."
           } >> "$GITHUB_STEP_SUMMARY"
