@@ -1,0 +1,65 @@
+name: Kaggle Gemma kernel status
+
+on:
+  push:
+    branches:
+      - gemma-android-deploy
+    paths:
+      - '.github/workflows/kaggle-gemma-status.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kaggle-gemma-status-only
+  cancel-in-progress: false
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Kaggle CLI
+        run: python -m pip install --upgrade kaggle
+
+      - name: Query Kaggle without launching or restarting the notebook
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          if [ -z "${KAGGLE_API_TOKEN:-}" ] || [ -z "${KAGGLE_USERNAME:-}" ]; then
+            echo "::error::Kaggle credentials are missing from repository Actions secrets."
+            exit 1
+          fi
+          KERNEL="${KAGGLE_USERNAME}/gemma-4-e4b-android-chat"
+          echo "Checking existing Kaggle kernel: ${KERNEL}"
+          set +e
+          STATUS="$(kaggle kernels status "${KERNEL}" 2>&1)"
+          STATUS_RC=$?
+          set -e
+          echo "Kaggle status command exit code: ${STATUS_RC}"
+          printf '%s\n' "${STATUS}"
+          {
+            echo "## Kaggle kernel status"
+            echo ""
+            echo "Kernel: ${KERNEL}"
+            echo ""
+            echo "Status command exit code: ${STATUS_RC}"
+            echo ""
+            echo "### Status response"
+            echo '```text'
+            printf '%s\n' "${STATUS}"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+          echo ""
+          echo "Checking whether saved logs are already available (no live follow):"
+          timeout 45s kaggle kernels logs "${KERNEL}" 2>&1 | tail -n 100 || true
+          echo ""
+          echo "Status-only check complete. No kernel push, run, restart, or GPU launch was performed.
