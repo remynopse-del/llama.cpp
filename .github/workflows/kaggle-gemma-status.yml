@@ -62,4 +62,4 @@ jobs:
           echo "Checking whether saved logs are already available (no live follow):"
           timeout 45s kaggle kernels logs "${KERNEL}" 2>&1 | tail -n 100 || true
           echo ""
-          echo "Status-only check complete. No kernel push, run, restart, or GPU launch was performed.
+          echo "Status-only check complete. No kernel push, run, restart, or GPU launch was performed."
