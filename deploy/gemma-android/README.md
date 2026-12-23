@@ -58,6 +58,7 @@ When the workflow reports that the notebook run has completed, open the private 
 ### What the automation can and cannot do
 
 - GitHub Actions can upload/update the Kaggle notebook, start a GPU run, and poll the run status.
+- Before uploading, the workflow authenticates to Kaggle and prints your current weekly GPU/TPU quota so you can see whether a run is likely to fit the remaining allowance.
 - Kaggle's API token and username must be added by you once in GitHub repository secrets; this repository integration cannot create or read those secrets.
 - The GitHub workflow cannot guarantee GPU availability or bypass Kaggle's free quota/session limits.
 - The notebook's temporary Cloudflare tunnel is not permanent hosting. The private Kaggle notebook remains the place to retrieve the live link and password.
