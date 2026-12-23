@@ -30,5 +30,7 @@ gemma-4-E4B-it-ultra-uncensored-heretic-Q4_K_M.gguf (about 5.34 GB).
 
 The notebook downloads/builds the runtime on each fresh Kaggle session. The GGUF is not committed to GitHub.
 
+This mobile gateway currently provides **text chat only**. The source bucket also contains a multimodal projector, but this deployment does not download or configure it for image/audio input.
+
 ## Security
 The quick tunnel URL is publicly reachable while active. Keep the generated password private, do not share the link, and stop the notebook when finished. Do not put Hugging Face or GitHub tokens into notebook source code.
