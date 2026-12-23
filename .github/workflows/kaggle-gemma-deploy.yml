@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: kaggle-gemma-deploy
+  group: kaggle-gemma-deploy-recovery
   cancel-in-progress: false
 
 jobs:
