@@ -30,7 +30,7 @@ No local terminal, Kaggle API key, Hugging Face token, Oracle account, or paid h
 
 The notebook detects how many GPUs Kaggle assigned:
 - **Two or more GPUs:** prefers Q4_K_M, then Q3_K_S, then Q2_K.
-- **One GPU:** prefers Q2_K, then Q3_K_S, then IQ4_XS, and patches the launcher to use a one-GPU split.
+- **One GPU:** prefers Q2_K, then Q3_K_S, then IQ4_XS, patches the launcher to use a one-GPU split, and disables Flash Attention for compatibility with older cards such as P100.
 
 The first download can be several gigabytes. If model loading runs out of memory, restart the notebook session and reduce `CONTEXT_SIZE` from `4096` to `2048` in the first code cell. If it still fails, the available GPU may not have enough memory for this model.
 
