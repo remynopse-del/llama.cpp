@@ -1,0 +1,12 @@
+{
+  "name": "gemma-android-mobile-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Password-protected Node.js mobile gateway for a Kaggle-hosted llama.cpp server",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
