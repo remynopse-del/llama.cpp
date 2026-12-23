@@ -37,3 +37,28 @@ This mobile gateway currently provides **text chat only**. The source bucket als
 
 ## Security
 The quick tunnel URL is publicly reachable while active. Keep the generated password private, do not share the link, and stop the notebook when finished. Do not put Hugging Face or GitHub tokens into notebook source code.
+
+## Automated Kaggle deployment (GitHub Actions)
+
+The repository now includes `.github/workflows/kaggle-gemma-deploy.yml`. It can submit this notebook to your Kaggle account, request the T4 GPU and internet access, and monitor the Kaggle run.
+
+### One-time account setup
+
+1. In Kaggle, open [API settings](https://www.kaggle.com/settings/api) and generate an API token.
+2. In GitHub, open [repository Actions secrets](https://github.com/remynopse-del/llama.cpp/settings/secrets/actions).
+3. Add these two **repository secrets**:
+   - `KAGGLE_API_TOKEN`: the API token generated in Kaggle. Never commit it or paste it into chat.
+   - `KAGGLE_USERNAME`: your Kaggle account username/handle (not your email address).
+4. Open [GitHub Actions](https://github.com/remynopse-del/llama.cpp/actions), select **Deploy Gemma Android chat to Kaggle**, and choose **Run workflow** on branch `gemma-android-deploy`.
+
+After setup, pushing a change to the deployment notebook on this branch also triggers the workflow. The workflow uses a private Kaggle notebook. It deliberately does not copy the temporary chat password into GitHub logs or artifacts because this GitHub repository is public.
+
+When the workflow reports that the notebook run has completed, open the private Kaggle notebook and inspect its final cell output for the temporary Android chat URL and one-session password. Keep the Kaggle session open while using the phone link. The URL/password are temporary and are not published by GitHub Actions.
+
+### What the automation can and cannot do
+
+- GitHub Actions can upload/update the Kaggle notebook, start a GPU run, and poll the run status.
+- Kaggle's API token and username must be added by you once in GitHub repository secrets; this repository integration cannot create or read those secrets.
+- The GitHub workflow cannot guarantee GPU availability or bypass Kaggle's free quota/session limits.
+- The notebook's temporary Cloudflare tunnel is not permanent hosting. The private Kaggle notebook remains the place to retrieve the live link and password.
+
