@@ -30,15 +30,14 @@ Optional GitHub report sync:
 2. Add a secret named `GITHUB_TOKEN` containing a fine-grained GitHub token with **Contents: Read and write** access to `remynopse-del/llama.cpp`.
 3. The notebook will publish a small Crawl4AI run report to `deploy/gemma-android/reports/crawl4ai-latest.md` on branch `gemma-android-deploy`. The token is read from Kaggle Secrets and is never printed or written into notebook source. Without this secret, research remains in `/kaggle/working`.
 
-The Kaggle notebook is the execution environment for crawling, compiling, model download, inference server, gateway, tunnel, and health checks. The one-time account authorization and starting of the Kaggle session still require access to your Kaggle account; Kaggle does not let an outside assistant silently enter your account or bypass its GPU limits.
+The Kaggle notebook is the execution environment for crawling, compiling, model download, inference server, gateway, tunnel, and health checks. GitHub Actions acts only as the authenticated trigger and log watcher; all crawling, compilation, model inference, and serving run on Kaggle. The Kaggle API supports launching notebook versions and streaming their live logs. The notebook's final cell intentionally remains active, so the batch run can serve the temporary chat while Kaggle's GPU runtime is active.
 
 ## Start
-1. Publish the notebook to your Kaggle account using the GitHub Actions workflow below, or import the `.ipynb` file manually.
-2. Open the private notebook in the Kaggle editor and click **Edit** if it opens in viewer mode.
-3. In notebook settings, set Internet = On and Accelerator = GPU.
-4. Use **Run All** in the interactive editor. Do not use **Save & Run All** for the live chat server.
-5. The final cell stays running to keep llama-server and the Cloudflare tunnel alive. Open the generated trycloudflare.com link on Android and enter the one-session password printed by the notebook.
-6. When finished, interrupt the final cell / stop the interactive session to release GPU resources.
+1. Add the GitHub Actions secrets described below and publish the notebook once.
+2. Run the workflow manually with `launch_server=true`.
+3. The workflow creates/updates a private Kaggle secrets dataset, attaches it to the notebook, launches a GPU batch run, and watches live Kaggle logs for the Cloudflare URL.
+4. Open the URL from the GitHub Actions run summary on Android and enter the value you set in the `CHAT_PASSWORD` secret.
+5. When finished, stop the Kaggle run from your Kaggle notebook page to release GPU resources. If left running, it will stop at Kaggle's runtime limit.
 
 The notebook downloads/builds the runtime on each fresh Kaggle session. The GGUF is not committed to GitHub.
 
@@ -52,24 +51,33 @@ The quick tunnel URL is publicly reachable while active. Keep the generated pass
 
 ## Automated Kaggle deployment (GitHub Actions)
 
-The repository now includes `.github/workflows/kaggle-gemma-deploy.yml`. It validates the notebook, checks Kaggle authentication and displays your remaining GPU quota, then uploads the notebook as a private Kaggle notebook **without starting a batch GPU run**.
+The repository includes `.github/workflows/kaggle-gemma-deploy.yml`. A normal push validates the notebook and publishes it privately without consuming GPU quota. A manual workflow run with `launch_server=true` creates a private runtime-secrets dataset, launches the notebook on a Kaggle T4 GPU, follows live Kaggle logs, and captures the temporary Android URL.
 
-### One-time account setup
+### One-time setup
 
-1. In Kaggle, open [API settings](https://www.kaggle.com/settings/api) and generate an API token.
-2. In GitHub, open [repository Actions secrets](https://github.com/remynopse-del/llama.cpp/settings/secrets/actions).
-3. Add these two **repository secrets**:
-   - `KAGGLE_API_TOKEN`: the API token generated in Kaggle. Never commit it or paste it into chat.
-   - `KAGGLE_USERNAME`: your Kaggle account username/handle (not your email address).
-4. After saving both secrets, tell me. I can trigger the automatic publish by making a small update to the deployment notebook; you can then watch it in [GitHub Actions](https://github.com/remynopse-del/llama.cpp/actions).
+In GitHub, open [repository Actions secrets](https://github.com/remynopse-del/llama.cpp/settings/secrets/actions) and add:
 
-After setup, pushing a change to the deployment notebook on this branch also triggers the workflow. The workflow creates/updates a private Kaggle notebook and does not start a GPU job. Once it succeeds, open the Kaggle notebook link from the GitHub Actions summary, enter the interactive editor, and run the cells. The notebook uses IPython's documented background-shell mode for the server processes, then keeps the interactive cell active. It prints the temporary Android chat URL and one-session password when the tunnel is ready.
+- `KAGGLE_API_TOKEN`: create this at [Kaggle API settings](https://www.kaggle.com/settings/api). Never paste it into chat.
+- `KAGGLE_USERNAME`: your Kaggle username/handle, not your email.
+- `CHAT_PASSWORD`: choose a strong password of at least 16 characters. Keep it private; it is not printed in logs.
+- Optional `GITHUB_SYNC_TOKEN`: a fine-grained GitHub token with Contents read/write access to this repository, if you want Kaggle to push Crawl4AI run reports back to the deployment branch.
 
-### What the automation can and cannot do
+The workflow packages the chat password (and optional GitHub sync token) into a **private Kaggle dataset**. Kaggle datasets are private by default unless explicitly published with the `--public` flag; this workflow does not use that flag. The dataset is attached to the private notebook as an input. This is necessary because Kaggle's CLI cannot attach Kaggle Secrets to a notebook pushed through the API; secrets added interactively do not automatically carry into API-triggered batch runs. <https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels.md>
 
-- GitHub Actions can validate and upload/update the Kaggle notebook. It does not launch the live GPU session; you start that in Kaggle's interactive editor.
-- Before uploading, the workflow authenticates to Kaggle and prints your current weekly GPU/TPU quota. Publishing the notebook does not consume GPU runtime.
-- Kaggle's API token and username must be added by you once in GitHub repository secrets; this repository integration cannot create or read those secrets.
-- The GitHub workflow cannot guarantee GPU availability or bypass Kaggle's free quota/session limits.
-- Kaggle's public API supports saving/running notebook versions, but that batch execution is not a persistent interactive server session. The live chat requires an interactive Kaggle editor session. The final cell intentionally stays active; this uses GPU quota until you interrupt it. Kaggle documents up to 12 hours for a GPU notebook session. The temporary Cloudflare tunnel is not permanent hosting.
+### Launch
+
+1. After saving the three required GitHub secrets, open [GitHub Actions](https://github.com/remynopse-del/llama.cpp/actions/workflows/kaggle-gemma-deploy.yml).
+2. Choose **Run workflow**, select branch `gemma-android-deploy`, set `launch_server` to **true**, and run it.
+3. The workflow checks Kaggle GPU quota, updates the private secrets dataset, starts the Kaggle GPU run, and waits for the live Cloudflare URL.
+4. Open the URL from the completed workflow summary on your Android phone. Enter the password you saved as `CHAT_PASSWORD`.
+5. Stop the Kaggle notebook run when finished. The chat URL is temporary and cannot survive the Kaggle job ending.
+
+### Runtime limits and security
+
+- Kaggle documents up to 12 hours for a GPU notebook run. The workflow requests a 12-hour timeout; actual GPU availability and quota are controlled by Kaggle.
+- The GitHub Actions job only waits for the URL (up to 90 minutes). The Kaggle GPU run continues independently after the URL is captured.
+- The password is stored in a private Kaggle dataset and is never printed in notebook or GitHub Actions logs.
+- The notebook is private. The temporary Cloudflare URL is publicly routable, but the mobile gateway requires the password.
+- The private secrets dataset must never be made public. Rotate `CHAT_PASSWORD` in GitHub Actions secrets and rerun the workflow to rotate the Kaggle dataset version.
+- GitHub Actions does not provide the GPU. Kaggle performs Crawl4AI research, llama.cpp compilation, model download, inference, and web serving.
 
