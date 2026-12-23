@@ -104,6 +104,8 @@ jobs:
 
       - name: Deployment handoff
         if: success()
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
         run: |
           {
             echo "## Kaggle notebook submitted"
