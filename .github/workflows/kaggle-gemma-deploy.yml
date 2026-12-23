@@ -1,7 +1,13 @@
-name: Publish Gemma Android notebook to Kaggle
+name: Publish and run Gemma Android notebook on Kaggle
 
 on:
   workflow_dispatch:
+    inputs:
+      launch_server:
+        description: "Launch the Kaggle GPU chat server (requires KAGGLE_API_TOKEN, KAGGLE_USERNAME, and CHAT_PASSWORD secrets)"
+        required: true
+        type: boolean
+        default: false
   push:
     branches:
       - gemma-android-deploy
@@ -18,7 +24,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 100
     steps:
       - name: Check out deployment branch
         uses: actions/checkout@v4
@@ -43,11 +49,11 @@ jobs:
               source = cell.get("source", [])
               source = "".join(source) if isinstance(source, list) else source
               compile(source, f"{path}:code-cell-{index}", "exec", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
-          all_source = "\n".join(
+          all_source = "\\n".join(
               "".join(c.get("source", [])) if isinstance(c.get("source", []), list) else c.get("source", "")
               for c in notebook.get("cells", [])
           )
-          required = ["-DGGML_CUDA_NO_VMM=ON", "MODEL_URL", "llama-server", "trycloudflare"]
+          required = ["-DGGML_CUDA_NO_VMM=ON", "MODEL_URL", "llama-server", "trycloudflare", "crawl4ai==0.9.6", "gemma-android-runtime-secrets/chat_password.txt"]
           missing = [item for item in required if item not in all_source]
           assert not missing, f"Notebook missing required deployment elements: {missing}"
           print(f"Notebook valid: {len(code_cells)} Python cells compiled; deployment checks passed.")
@@ -59,28 +65,71 @@ jobs:
       - name: Check Kaggle authentication and available GPU quota
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          CHAT_PASSWORD: ${{ secrets.CHAT_PASSWORD }}
+          LAUNCH_SERVER: ${{ github.event_name == 'workflow_dispatch' && inputs.launch_server }}
         run: |
           set -euo pipefail
           if [ -z "${KAGGLE_API_TOKEN}" ]; then
-            echo "::error::Add the KAGGLE_API_TOKEN repository secret before running this workflow."
+            echo "::error::Add KAGGLE_API_TOKEN as a repository secret."
+            exit 1
+          fi
+          if [ -z "${KAGGLE_USERNAME}" ]; then
+            echo "::error::Add KAGGLE_USERNAME as a repository secret (your Kaggle handle, not email)."
+            exit 1
+          fi
+          if [ "${LAUNCH_SERVER}" = "true" ] && [ -z "${CHAT_PASSWORD}" ]; then
+            echo "::error::Add CHAT_PASSWORD as a repository secret before launching the server."
             exit 1
           fi
           kaggle quota
 
+      - name: Create or update private Kaggle runtime-secrets dataset
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.launch_server }}
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          CHAT_PASSWORD: ${{ secrets.CHAT_PASSWORD }}
+          GITHUB_SYNC_TOKEN: ${{ secrets.GITHUB_SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p .kaggle-secrets
+          printf '%s' "${CHAT_PASSWORD}" > .kaggle-secrets/chat_password.txt
+          if [ -n "${GITHUB_SYNC_TOKEN:-}" ]; then
+            printf '%s' "${GITHUB_SYNC_TOKEN}" > .kaggle-secrets/github_token.txt
+          fi
+          python - <<'PY'
+          import json, os
+          username = os.environ["KAGGLE_USERNAME"].strip()
+          metadata = {
+              "title": "Gemma Android Runtime Secrets",
+              "id": f"{username}/gemma-android-runtime-secrets",
+              "licenses": [{"name": "CC0-1.0"}],
+              "description": "Private runtime credentials for the owner's Gemma Android Kaggle notebook. Do not make this dataset public."
+          }
+          with open(".kaggle-secrets/dataset-metadata.json", "w", encoding="utf-8") as f:
+              json.dump(metadata, f, indent=2)
+          PY
+          DATASET_ID="${KAGGLE_USERNAME}/gemma-android-runtime-secrets"
+          if kaggle datasets list --mine --search gemma-android-runtime-secrets --csv | grep -Fq "${DATASET_ID}"; then
+            kaggle datasets version --path .kaggle-secrets --message "Rotate Gemma Android runtime credentials" --keep-tabular --dir-mode skip
+          else
+            # Kaggle datasets are private by default; do NOT add --public.
+            kaggle datasets create --path .kaggle-secrets --keep-tabular --dir-mode skip
+          fi
+
       - name: Prepare private Kaggle notebook metadata
         env:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          LAUNCH_SERVER: ${{ github.event_name == 'workflow_dispatch' && inputs.launch_server }}
         run: |
           set -euo pipefail
-          if [ -z "${KAGGLE_USERNAME}" ]; then
-            echo "::error::Add the KAGGLE_USERNAME repository secret before running this workflow."
-            exit 1
-          fi
           mkdir -p .kaggle-deploy
           cp deploy/gemma-android/notebooks/gemma_android_kaggle.ipynb .kaggle-deploy/
           python - <<'PY'
           import json, os
           username = os.environ["KAGGLE_USERNAME"].strip()
+          launch = os.environ.get("LAUNCH_SERVER", "").lower() == "true"
           metadata = {
               "id": f"{username}/gemma-4-e4b-android-chat",
               "title": "Gemma 4 E4B Android Chat",
@@ -91,7 +140,7 @@ jobs:
               "enable_gpu": "true",
               "enable_internet": "true",
               "machine_shape": "NvidiaTeslaT4",
-              "dataset_sources": [],
+              "dataset_sources": [f"{username}/gemma-android-runtime-secrets"] if launch else [],
               "competition_sources": [],
               "kernel_sources": [],
               "model_sources": []
@@ -100,19 +149,71 @@ jobs:
               json.dump(metadata, f, indent=2)
           PY
 
-      - name: Publish private notebook to Kaggle without running it
+      - name: Publish private notebook without running it
+        if: ${{ github.event_name == 'push' || !inputs.launch_server }}
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
           set -euo pipefail
-          if [ -z "${KAGGLE_API_TOKEN}" ]; then
-            echo "::error::Add the KAGGLE_API_TOKEN repository secret before running this workflow."
-            exit 1
-          fi
           kaggle kernels push --path .kaggle-deploy --no-run
 
-      - name: Deployment handoff
-        if: success()
+      - name: Launch Kaggle GPU server for up to 12 hours
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.launch_server }}
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          kaggle kernels push --path .kaggle-deploy --timeout 43200 --accelerator NvidiaTeslaT4
+
+      - name: Wait for the Android chat link in live Kaggle logs
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.launch_server }}
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+        run: |
+          set -euo pipefail
+          KERNEL="${KAGGLE_USERNAME}/gemma-4-e4b-android-chat"
+          LOG_FILE="${RUNNER_TEMP}/kaggle-live.log"
+          timeout 5400s kaggle kernels logs "${KERNEL}" --follow > "${LOG_FILE}" 2>&1 &
+          FOLLOW_PID=$!
+          cleanup() { kill "${FOLLOW_PID}" 2>/dev/null || true; }
+          trap cleanup EXIT
+          for attempt in $(seq 1 540); do
+            if grep -q "YOUR ANDROID CHAT LINK:" "${LOG_FILE}"; then
+              CHAT_URL="$(grep -Eo 'https://[a-z0-9-]+\\.trycloudflare\\.com' "${LOG_FILE}" | tail -n 1 || true)"
+              if [ -n "${CHAT_URL}" ]; then
+                {
+                  echo "## Gemma Android chat is running on Kaggle"
+                  echo ""
+                  echo "Open on your Android phone: ${CHAT_URL}"
+                  echo ""
+                  echo "Password: use the value you stored in the CHAT_PASSWORD GitHub secret. It is not printed in logs."
+                  echo ""
+                  echo "The Kaggle GPU job remains active until it is stopped or reaches Kaggle's runtime limit."
+                } >> "$GITHUB_STEP_SUMMARY"
+                echo "::notice title=Android chat ready::${CHAT_URL}"
+                exit 0
+              fi
+            fi
+            STATUS="$(kaggle kernels status "${KERNEL}" 2>&1 || true)"
+            if echo "${STATUS}" | grep -Eqi 'error|failed|cancelled'; then
+              cat "${LOG_FILE}"
+              echo "${STATUS}"
+              exit 1
+            fi
+            if echo "${STATUS}" | grep -Eqi 'complete'; then
+              cat "${LOG_FILE}"
+              echo "Kaggle run completed before a live Android URL was produced."
+              exit 1
+            fi
+            sleep 10
+          done
+          cat "${LOG_FILE}"
+          echo "Timed out waiting for Kaggle to print the Cloudflare URL. Check the Kaggle run logs."
+          exit 1
+
+      - name: Publishing handoff
+        if: ${{ success() && (github.event_name == 'push' || !inputs.launch_server) }}
         env:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
         run: |
@@ -121,9 +222,5 @@ jobs:
             echo ""
             echo "Kaggle notebook: https://www.kaggle.com/code/${KAGGLE_USERNAME}/gemma-4-e4b-android-chat"
             echo ""
-            echo "The notebook was uploaded without starting a batch GPU run, so this workflow did not consume your Kaggle GPU runtime."
-            echo ""
-            echo "For the live Android chat, open the notebook in the Kaggle editor, enable Internet and GPU, then use Run All in the editor. Keep the final cell running while chatting; interrupt it when finished."
-            echo ""
-            echo "Do not use Save & Run All for the live server. The final cell is intentionally long-running and is designed for an interactive session."
+            echo "To launch it automatically, run this workflow manually with launch_server=true after adding CHAT_PASSWORD as a repository secret."
           } >> "$GITHUB_STEP_SUMMARY"
