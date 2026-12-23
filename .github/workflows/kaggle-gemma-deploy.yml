@@ -12,7 +12,6 @@ on:
     branches:
       - gemma-android-deploy
     paths:
-      - 'deploy/gemma-android/notebooks/gemma_android_kaggle.ipynb'
       - 'deploy/gemma-android/LAUNCH_SERVER'
 
 permissions:
@@ -27,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 100
     env:
-      LAUNCH_SERVER: ${{ (github.event_name == 'workflow_dispatch' && inputs.launch_server) || (github.event_name == 'push' && contains(toJson(github.event.head_commit), 'deploy/gemma-android/LAUNCH_SERVER')) }}
+      LAUNCH_SERVER: ${{ (github.event_name == 'workflow_dispatch' && inputs.launch_server) || (github.event_name == 'push') }}
     steps:
       - name: Check out deployment branch
         uses: actions/checkout@v4
