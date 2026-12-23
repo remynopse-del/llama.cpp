@@ -110,7 +110,9 @@ jobs:
           {
             echo "## Kaggle notebook submitted"
             echo ""
-            echo "The Kaggle run completed its notebook execution. Open your private notebook on Kaggle and inspect the final cell output for the temporary Android chat URL and one-session password."
+            echo "Kaggle notebook: https://www.kaggle.com/code/${KAGGLE_USERNAME}/gemma-4-e4b-android-chat"
+            echo ""
+            echo "Open the notebook and inspect the final cell output for the temporary Android chat URL and one-session password."
             echo ""
             echo "The URL and password are deliberately not copied into GitHub Actions logs or artifacts because this repository is public."
             echo ""
