@@ -1,4 +1,5 @@
 const MODEL = "@cf/google/gemma-4-26b-a4b-it";
+const IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -24,43 +25,53 @@ function extractReply(result) {
   for (const candidate of candidates) {
     if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
     if (Array.isArray(candidate)) {
-      const text = candidate
-        .map(part => typeof part === "string" ? part : part?.text || part?.content || "")
-        .join("")
-        .trim();
+      const text = candidate.map(part => typeof part === "string" ? part : part?.text || part?.content || "").join("").trim();
       if (text) return text;
     }
   }
   return "";
 }
 
+function authorized(request, env) {
+  return !!env.CHAT_PASSWORD && request.headers.get("authorization") === `Bearer ${env.CHAT_PASSWORD}`;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/api/health") {
-      return json({ ok: true, model: MODEL });
-    }
-    if (url.pathname !== "/api/chat" || request.method !== "POST") {
+    if (url.pathname === "/api/health") return json({ ok: true, model: MODEL, imageModel: IMAGE_MODEL });
+    if (url.pathname.startsWith("/api/") && request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    if (url.pathname !== "/api/chat" && url.pathname !== "/api/generate") {
       if (url.pathname.startsWith("/api/")) return json({ error: "Not found" }, 404);
       return env.ASSETS.fetch(request);
     }
 
     if (!env.CHAT_PASSWORD) return json({ error: "Chat password is not configured." }, 503);
-    const authorization = request.headers.get("authorization") || "";
-    if (authorization !== `Bearer ${env.CHAT_PASSWORD}`) {
-      return json({ error: "Incorrect password." }, 401);
-    }
+    if (!authorized(request, env)) return json({ error: "Incorrect password." }, 401);
 
     let body;
-    try {
-      body = await request.json();
-    } catch {
-      return json({ error: "Invalid JSON request." }, 400);
+    try { body = await request.json(); }
+    catch { return json({ error: "Invalid JSON request." }, 400); }
+
+    if (url.pathname === "/api/generate") {
+      const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+      if (!prompt || prompt.length > 2048) return json({ error: "Enter an image description (maximum 2,048 characters)." }, 400);
+      try {
+        const result = await env.AI.run(IMAGE_MODEL, { prompt, steps: 4 });
+        if (!result?.image || typeof result.image !== "string") {
+          console.error("Image model returned no image", JSON.stringify({ keys: Object.keys(result || {}) }));
+          return json({ error: "The image model did not return an image. Please try again." }, 502);
+        }
+        return json({ image: `data:image/jpeg;base64,${result.image}`, prompt });
+      } catch (error) {
+        console.error("Image generation failed", error?.message || "unknown error");
+        return json({ error: "Image generation is temporarily unavailable or the Cloudflare AI allowance has been reached." }, 503);
+      }
     }
+
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 30) {
       return json({ error: "Send between 1 and 30 messages." }, 400);
     }
-
     const messages = [];
     for (const item of body.messages) {
       if (!item || !["system", "user", "assistant"].includes(item.role) ||
@@ -85,11 +96,11 @@ export default {
           usage: result?.usage || null,
           finish_reason: result?.choices?.[0]?.finish_reason || null
         }));
-        return json({ error: "Gemma returned no visible text. Please try again; if it repeats, the model response format needs further adjustment." }, 502);
+        return json({ error: "Gemma returned no visible text. Please try again." }, 502);
       }
       return json({ reply });
     } catch (error) {
-      console.error("Workers AI request failed", error?.message || "unknown error");
+      console.error("Workers AI chat request failed", error?.message || "unknown error");
       return json({ error: "The model is temporarily unavailable or the free daily allowance has been reached." }, 503);
     }
   }
