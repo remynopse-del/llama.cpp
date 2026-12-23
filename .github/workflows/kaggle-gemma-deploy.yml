@@ -47,7 +47,7 @@ jobs:
               "".join(c.get("source", [])) if isinstance(c.get("source", []), list) else c.get("source", "")
               for c in notebook.get("cells", [])
           )
-          required = ["-DGGML_CUDA_NO_VMM=ON", "MODEL_URL", "llama-server", "trycloudflare.com"]
+          required = ["-DGGML_CUDA_NO_VMM=ON", "MODEL_URL", "llama-server", "trycloudflare"]
           missing = [item for item in required if item not in all_source]
           assert not missing, f"Notebook missing required deployment elements: {missing}"
           print(f"Notebook valid: {len(code_cells)} Python cells compiled; deployment checks passed.")
