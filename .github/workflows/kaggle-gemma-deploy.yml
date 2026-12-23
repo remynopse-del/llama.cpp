@@ -13,6 +13,7 @@ on:
       - gemma-android-deploy
     paths:
       - 'deploy/gemma-android/notebooks/gemma_android_kaggle.ipynb'
+      - 'deploy/gemma-android/LAUNCH_SERVER'
 
 permissions:
   contents: read
@@ -25,6 +26,8 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 100
+    env:
+      LAUNCH_SERVER: ${{ (github.event_name == 'workflow_dispatch' && inputs.launch_server) || (github.event_name == 'push' && contains(toJson(github.event.head_commit), 'deploy/gemma-android/LAUNCH_SERVER')) }}
     steps:
       - name: Check out deployment branch
         uses: actions/checkout@v4
@@ -67,7 +70,7 @@ jobs:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
           CHAT_PASSWORD: ${{ secrets.CHAT_PASSWORD }}
-          LAUNCH_SERVER: ${{ github.event_name == 'workflow_dispatch' && inputs.launch_server }}
+          LAUNCH_SERVER: ${{ env.LAUNCH_SERVER }}
         run: |
           set -euo pipefail
           if [ -z "${KAGGLE_API_TOKEN}" ]; then
@@ -85,7 +88,7 @@ jobs:
           kaggle quota
 
       - name: Create or update private Kaggle runtime-secrets dataset
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.launch_server }}
+        if: ${{ env.LAUNCH_SERVER == 'true' }}
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
@@ -150,7 +153,7 @@ jobs:
           PY
 
       - name: Publish private notebook without running it
-        if: ${{ github.event_name == 'push' || !inputs.launch_server }}
+        if: ${{ env.LAUNCH_SERVER != 'true' }}
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
@@ -213,7 +216,7 @@ jobs:
           exit 1
 
       - name: Publishing handoff
-        if: ${{ success() && (github.event_name == 'push' || !inputs.launch_server) }}
+        if: ${{ success() && env.LAUNCH_SERVER != 'true' }}
         env:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
         run: |
