@@ -1,0 +1,117 @@
+name: Deploy Gemma Android chat to Kaggle
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - gemma-android-deploy
+    paths:
+      - 'deploy/gemma-android/notebooks/gemma_android_kaggle.ipynb'
+      - '.github/workflows/kaggle-gemma-deploy.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kaggle-gemma-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out deployment branch
+        uses: actions/checkout@v4
+        with:
+          ref: gemma-android-deploy
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Kaggle CLI
+        run: python -m pip install --upgrade kaggle
+
+      - name: Prepare private Kaggle notebook metadata
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KAGGLE_USERNAME}" ]; then
+            echo "::error::Add the KAGGLE_USERNAME repository secret before running this workflow."
+            exit 1
+          fi
+          mkdir -p .kaggle-deploy
+          cp deploy/gemma-android/notebooks/gemma_android_kaggle.ipynb .kaggle-deploy/
+          python - <<'PY'
+          import json, os
+          username = os.environ["KAGGLE_USERNAME"].strip()
+          metadata = {
+              "id": f"{username}/gemma-4-e4b-android-chat",
+              "title": "Gemma 4 E4B Android Chat",
+              "code_file": "gemma_android_kaggle.ipynb",
+              "language": "python",
+              "kernel_type": "notebook",
+              "is_private": "true",
+              "enable_gpu": "true",
+              "enable_internet": "true",
+              "machine_shape": "NvidiaTeslaT4",
+              "dataset_sources": [],
+              "competition_sources": [],
+              "kernel_sources": [],
+              "model_sources": []
+          }
+          with open(".kaggle-deploy/kernel-metadata.json", "w", encoding="utf-8") as f:
+              json.dump(metadata, f, indent=2)
+          PY
+
+      - name: Submit notebook to Kaggle GPU
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KAGGLE_API_TOKEN}" ]; then
+            echo "::error::Add the KAGGLE_API_TOKEN repository secret before running this workflow."
+            exit 1
+          fi
+          kaggle kernels push --path .kaggle-deploy --accelerator NvidiaTeslaT4 --timeout 10800
+
+      - name: Monitor Kaggle execution
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+        run: |
+          set -euo pipefail
+          KERNEL="${KAGGLE_USERNAME}/gemma-4-e4b-android-chat"
+          echo "Monitoring private Kaggle kernel: ${KERNEL}"
+          for attempt in $(seq 1 180); do
+            STATUS="$(kaggle kernels status "${KERNEL}" 2>&1 || true)"
+            SAFE_STATUS="$(printf '%s' "${STATUS}" | tail -n 1 | cut -c1-180)"
+            echo "Poll ${attempt}/180: ${SAFE_STATUS}"
+            if printf '%s' "${STATUS}" | grep -Eiq 'COMPLETE|SUCCEEDED|SUCCESS'; then
+              echo "Kaggle reports the notebook execution completed."
+              exit 0
+            fi
+            if printf '%s' "${STATUS}" | grep -Eiq 'ERROR|FAILED|CANCELLED'; then
+              echo "::error::Kaggle reported a failed or cancelled notebook run. Open the private Kaggle notebook to inspect its run log."
+              exit 1
+            fi
+            sleep 60
+          done
+          echo "::error::Timed out while waiting for Kaggle. Open the private Kaggle notebook to check whether the run is still active."
+          exit 1
+
+      - name: Deployment handoff
+        if: success()
+        run: |
+          {
+            echo "## Kaggle notebook submitted"
+            echo ""
+            echo "The Kaggle run completed its notebook execution. Open your private notebook on Kaggle and inspect the final cell output for the temporary Android chat URL and one-session password."
+            echo ""
+            echo "The URL and password are deliberately not copied into GitHub Actions logs or artifacts because this repository is public."
+            echo ""
+            echo "Kaggle sessions and Cloudflare Quick Tunnels are temporary; the phone link is not permanent hosting."
+          } >> "$GITHUB_STEP_SUMMARY"
