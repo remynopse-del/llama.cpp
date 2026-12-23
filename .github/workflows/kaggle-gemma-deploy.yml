@@ -124,7 +124,7 @@ jobs:
       - name: Prepare private Kaggle notebook metadata
         env:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
-          LAUNCH_SERVER: ${{ github.event_name == 'workflow_dispatch' && inputs.launch_server }}
+          LAUNCH_SERVER: ${{ env.LAUNCH_SERVER }}
         run: |
           set -euo pipefail
           mkdir -p .kaggle-deploy
@@ -161,7 +161,7 @@ jobs:
           kaggle kernels push --path .kaggle-deploy --no-run
 
       - name: Launch Kaggle GPU server for up to 12 hours
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.launch_server }}
+        if: ${{ env.LAUNCH_SERVER == 'true' }}
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
