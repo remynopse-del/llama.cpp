@@ -80,3 +80,7 @@ The workflow packages the chat password (and optional GitHub sync token) into a 
 - The private secrets dataset must never be made public. Rotate `CHAT_PASSWORD` in GitHub Actions secrets and rerun the workflow to rotate the Kaggle dataset version.
 - GitHub Actions does not provide the GPU. Kaggle performs Crawl4AI research, llama.cpp compilation, model download, inference, and web serving.
 
+
+## Policy-compliant Cloudflare alternative
+
+Kaggle's current guidance does not permit using its no-cost compute to host LLM endpoints or general-purpose services. Do not use the Kaggle notebook workflow as an ongoing chat server. A separate Cloudflare Workers + Workers AI implementation is available in [cloudflare/](cloudflare/README.md). It provides a password-protected Android chat page and managed Gemma 4 inference; it does not load the local GGUF file. See the Cloudflare guide for the free-tier limits and deployment steps.
