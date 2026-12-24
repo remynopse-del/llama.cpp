@@ -77,6 +77,9 @@ jobs:
           PY
           curl --fail --silent --show-error https://gemma-stories-preview.scottscofox.workers.dev/ -o /tmp/gemma-homepage.html
           grep -q "Gemma Stories" /tmp/gemma-homepage.html
+          grep -q "Scofox · System" /tmp/gemma-homepage.html
+          grep -q "gs_scofox_memory" /tmp/gemma-homepage.html
+          grep -q "https://scofox-control-plane.remynopse.workers.dev/app/" /tmp/gemma-homepage.html
           chat_status=$(curl --silent --show-error -o /tmp/gemma-chat-validation.json -w "%{http_code}" -H "content-type: application/json" -d '{}' https://gemma-stories-preview.scottscofox.workers.dev/api/chat)
           test "$chat_status" = "400"
           generate_status=$(curl --silent --show-error -o /tmp/gemma-image-validation.json -w "%{http_code}" -H "content-type: application/json" -d '{}' https://gemma-stories-preview.scottscofox.workers.dev/api/generate)
