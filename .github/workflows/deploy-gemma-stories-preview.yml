@@ -74,7 +74,8 @@ jobs:
           assert data.get("model") == "@cf/google/gemma-4-26b-a4b-it", f"Unexpected chat model: {data}"
           assert data.get("imageModel") == "@cf/black-forest-labs/flux-1-schnell", f"Unexpected image model: {data}"
           PY
-          curl --fail --silent --show-error https://gemma-stories-preview.scottscofox.workers.dev/ | grep -q "Gemma Stories"
+          curl --fail --silent --show-error https://gemma-stories-preview.scottscofox.workers.dev/ -o /tmp/gemma-homepage.html
+          grep -q "Gemma Stories" /tmp/gemma-homepage.html
 
       - name: Publish preview URL
         run: |
