@@ -1,0 +1,58 @@
+name: Deploy Gemma Stories preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: deploy/gemma-android/cloudflare
+    steps:
+      - name: Check out Gemma Stories feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/roleplay-mobile-ui
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Wrangler
+        run: npm install --global wrangler
+
+      - name: Validate preview Worker configuration
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler deploy --dry-run --name gemma-stories-preview
+
+      - name: Configure preview Worker password
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CHAT_PASSWORD: ${{ secrets.CHAT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CHAT_PASSWORD"
+          printf '%s' "$CHAT_PASSWORD" | wrangler secret put CHAT_PASSWORD --name gemma-stories-preview
+
+      - name: Deploy preview Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler deploy --name gemma-stories-preview
+
+      - name: Publish preview URL
+        run: |
+          echo "## Gemma Stories preview" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "This is a separate preview Worker named gemma-stories-preview. The production Worker gemma-android-chat is not changed." >> "$GITHUB_STEP_SUMMARY"
+          echo "Use the workers.dev URL printed in the deploy output and the existing CHAT_PASSWORD secret." >> "$GITHUB_STEP_SUMMARY"
