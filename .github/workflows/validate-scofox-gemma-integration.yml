@@ -32,7 +32,7 @@ jobs:
           start = html.index("<script>") + len("<script>")
           end = html.index("</script>", start)
           Path("/tmp/gemma-inline.js").write_text(html[start:end], encoding="utf-8")
-          required = ["id=\\"scofoxsystem\\"", "id=\\"scofoxModal\\"", "id=\\"scofoxForm\\"", "id=\\"scofoxThread\\"", "id=\\"openScofoxAssistant\\"", "id=\\"openScofoxSettings\\""]
+          required = ['id="scofoxsystem"', 'id="scofoxModal"', 'id="scofoxForm"', 'id="scofoxThread"', 'id="openScofoxAssistant"', 'id="openScofoxSettings"']
           for item in required:
               if item not in html:
                   raise SystemExit("Missing Scofox UI element: " + item)
