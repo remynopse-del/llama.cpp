@@ -15,12 +15,12 @@ jobs:
         working-directory: deploy/gemma-android/cloudflare
     steps:
       - name: Check out Gemma Stories feature branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           ref: feature/roleplay-mobile-ui
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
