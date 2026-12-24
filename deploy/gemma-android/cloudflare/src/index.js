@@ -60,7 +60,7 @@ export default {
         if (typeof reference !== "string" || reference.length > 2800000) {
           return json({ error: "A character reference image is invalid or too large. Please re-add it." }, 400);
         }
-        const match = reference.match(/^data:(image\\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/);
+        const match = reference.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/);
         if (!match) return json({ error: "Character references must be JPEG, PNG or WebP images." }, 400);
         try {
           const binary = atob(match[2]);
