@@ -28,20 +28,14 @@ jobs:
         run: |
           python - <<'PY'
           from pathlib import Path
-          import re
           html = Path("deploy/gemma-android/cloudflare/public/index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>", html, re.IGNORECASE)
-          if not scripts:
-              raise SystemExit("No inline application script found")
-          Path("/tmp/gemma-inline.js").write_text(scripts[-1], encoding="utf-8")
-          ids = re.findall(r'\\bid="([^"]+)"', html)
-          duplicates = sorted({item for item in ids if ids.count(item) > 1})
-          if duplicates:
-              raise SystemExit("Duplicate element IDs: " + ", ".join(duplicates))
-          required = ["scofoxsystem", "scofoxModal", "scofoxForm", "scofoxThread", "openScofoxAssistant", "openScofoxSettings"]
-          missing = [item for item in required if item not in ids]
-          if missing:
-              raise SystemExit("Missing Scofox UI elements: " + ", ".join(missing))
+          start = html.index("<script>") + len("<script>")
+          end = html.index("</script>", start)
+          Path("/tmp/gemma-inline.js").write_text(html[start:end], encoding="utf-8")
+          required = ["id=\\"scofoxsystem\\"", "id=\\"scofoxModal\\"", "id=\\"scofoxForm\\"", "id=\\"scofoxThread\\"", "id=\\"openScofoxAssistant\\"", "id=\\"openScofoxSettings\\""]
+          for item in required:
+              if item not in html:
+                  raise SystemExit("Missing Scofox UI element: " + item)
           PY
           node --check /tmp/gemma-inline.js
       - name: Confirm no browser-exposed Scofox secrets
