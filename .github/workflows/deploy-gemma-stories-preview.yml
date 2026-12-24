@@ -80,6 +80,8 @@ jobs:
           test "$chat_status" = "400"
           generate_status=$(curl --silent --show-error -o /tmp/gemma-image-validation.json -w "%{http_code}" -H "content-type: application/json" -d '{}' https://gemma-stories-preview.scottscofox.workers.dev/api/generate)
           test "$generate_status" = "400"
+          reference_status=$(curl --silent --show-error -o /tmp/gemma-reference-validation.json -w "%{http_code}" -H "content-type: application/json" -d '{"prompt":"validation only","referenceImages":["not-an-image"]}' https://gemma-stories-preview.scottscofox.workers.dev/api/generate)
+          test "$reference_status" = "400"
 
       - name: Publish preview URL
         run: |
