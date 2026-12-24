@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feature/roleplay-mobile-ui
+      - feature/scofox-gemma-integration
     paths:
       - 'deploy/gemma-android/cloudflare/**'
       - '.github/workflows/deploy-gemma-stories-preview.yml'
@@ -23,7 +24,7 @@ jobs:
       - name: Check out Gemma Stories feature branch
         uses: actions/checkout@v6
         with:
-          ref: feature/roleplay-mobile-ui
+          ref: ${{ github.ref_name }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
