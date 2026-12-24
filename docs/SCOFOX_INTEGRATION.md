@@ -39,6 +39,26 @@ Do not treat a 401 as a working sign-in flow. It means the route fails closed; A
 - If a future same-origin bridge is required, it must authenticate the user independently (for example, a Cloudflare Access JWT validated server-side), use a narrowly scoped service credential, enforce per-user quotas, and expose only a dedicated read/chat capability—not the broad system token.
 - Do not automatically apply D1 migrations, change Access policies, alter Worker secrets, merge to main, or deploy production as part of feature development.
 
+## Owner-side Cloudflare setup
+
+The step-by-step guide maintained with Scofox is [SCOFOX_ANDROID_ACCESS_SETUP.md](https://github.com/remynopse-del/PROJECT-SYSTEM/blob/main/docs/SCOFOX_ANDROID_ACCESS_SETUP.md). Follow it against the existing `scofox-system-db` database and `scofox-control-plane` Worker.
+
+From the `PROJECT-SYSTEM/cloudflare` directory, first inspect pending migrations with:
+
+```sh
+npx wrangler d1 migrations list scofox-system-db --remote
+```
+
+Confirm the target database and expected pending migrations before running:
+
+```sh
+npx wrangler d1 migrations apply scofox-system-db --remote
+```
+
+The intended order is 0002 then 0003. Do not apply unrelated future migrations.
+
+After migrations, use Cloudflare Zero Trust → Access controls → Applications to create two Self-hosted applications on `scofox-control-plane.remynopse.workers.dev`: one with path `/app*`, another with path `/v1/mobile*`. For each, use an Allow policy restricted to the email account you intend to use. The wildcard must include the parent path. Then test in a private browser session and verify `/v1/mobile/me` returns the signed-in identity.
+
 ## Release checklist
 
 1. Apply PROJECT-SYSTEM migrations 0002 and 0003 to the intended D1 database, in order, after checking the current migration state.
