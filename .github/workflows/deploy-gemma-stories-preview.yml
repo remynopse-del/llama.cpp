@@ -2,6 +2,12 @@ name: Deploy Gemma Stories preview
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/roleplay-mobile-ui
+    paths:
+      - 'deploy/gemma-android/cloudflare/**'
+      - '.github/workflows/deploy-gemma-stories-preview.yml'
 
 permissions:
   contents: read
@@ -24,8 +30,11 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install Wrangler
-        run: npm install --global wrangler
+      - name: Install pinned Wrangler
+        run: npm install --global wrangler@4.177.0
+
+      - name: Show Wrangler version
+        run: wrangler --version
 
       - name: Validate preview Worker configuration
         env:
