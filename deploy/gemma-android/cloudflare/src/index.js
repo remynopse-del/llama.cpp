@@ -32,28 +32,16 @@ function extractReply(result) {
   return "";
 }
 
-function authorized(request, env) {
-  return !!env.CHAT_PASSWORD && request.headers.get("authorization") === `Bearer ${env.CHAT_PASSWORD}`;
-}
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/api/health") return json({ ok: true, model: MODEL, imageModel: IMAGE_MODEL });
-    if (url.pathname === "/api/auth") {
-      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
-      if (!env.CHAT_PASSWORD) return json({ error: "Chat password is not configured on this Worker." }, 503);
-      if (!authorized(request, env)) return json({ error: "That password does not match this Gemma Stories server. Check the password and try again." }, 401);
-      return json({ ok: true });
-    }
     if (url.pathname.startsWith("/api/") && request.method !== "POST") return json({ error: "Method not allowed" }, 405);
     if (url.pathname !== "/api/chat" && url.pathname !== "/api/generate") {
       if (url.pathname.startsWith("/api/")) return json({ error: "Not found" }, 404);
       return env.ASSETS.fetch(request);
     }
 
-    if (!env.CHAT_PASSWORD) return json({ error: "Chat password is not configured." }, 503);
-    if (!authorized(request, env)) return json({ error: "Incorrect password." }, 401);
 
     let body;
     try { body = await request.json(); }
