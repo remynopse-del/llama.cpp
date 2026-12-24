@@ -62,6 +62,20 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: wrangler deploy --name gemma-stories-preview
 
+      - name: Smoke test deployed preview
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error https://gemma-stories-preview.scottscofox.workers.dev/api/health | tee /tmp/gemma-health.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("/tmp/gemma-health.json").read_text())
+          assert data.get("ok") is True, f"Health check failed: {data}"
+          assert data.get("model") == "@cf/google/gemma-4-26b-a4b-it", f"Unexpected chat model: {data}"
+          assert data.get("imageModel") == "@cf/black-forest-labs/flux-1-schnell", f"Unexpected image model: {data}"
+          PY
+          curl --fail --silent --show-error https://gemma-stories-preview.scottscofox.workers.dev/ | grep -q "Gemma Stories"
+
       - name: Publish preview URL
         run: |
           echo "## Gemma Stories preview" >> "$GITHUB_STEP_SUMMARY"
