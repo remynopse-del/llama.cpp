@@ -81,11 +81,15 @@ export default {
       messages.push({ role: item.role, content: item.content });
     }
 
+    const requested = body.generation && typeof body.generation === "object" ? body.generation : {};
+    const temperature = Number.isFinite(Number(requested.temperature)) ? Math.min(1.2, Math.max(0.1, Number(requested.temperature))) : 0.7;
+    const maxTokens = Number.isFinite(Number(requested.maxTokens)) ? Math.round(Math.min(2048, Math.max(256, Number(requested.maxTokens)))) : 1024;
+
     try {
       const result = await env.AI.run(MODEL, {
         messages,
-        max_tokens: 1024,
-        temperature: 0.7,
+        max_tokens: maxTokens,
+        temperature,
         chat_template_kwargs: { enable_thinking: false }
       });
       const reply = extractReply(result);
