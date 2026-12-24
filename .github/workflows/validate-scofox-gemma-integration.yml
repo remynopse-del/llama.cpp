@@ -1,0 +1,49 @@
+name: Validate Scofox Gemma integration
+
+on:
+  push:
+    branches:
+      - feature/scofox-gemma-integration
+    paths:
+      - 'deploy/gemma-android/cloudflare/public/index.html'
+      - '.github/workflows/validate-scofox-gemma-integration.yml'
+  pull_request:
+    branches:
+      - feature/roleplay-mobile-ui
+    paths:
+      - 'deploy/gemma-android/cloudflare/public/index.html'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate inline browser JavaScript
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("deploy/gemma-android/cloudflare/public/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>", html, re.IGNORECASE)
+          if not scripts:
+              raise SystemExit("No inline application script found")
+          Path("/tmp/gemma-inline.js").write_text(scripts[-1], encoding="utf-8")
+          ids = re.findall(r'\\bid="([^"]+)"', html)
+          duplicates = sorted({item for item in ids if ids.count(item) > 1})
+          if duplicates:
+              raise SystemExit("Duplicate element IDs: " + ", ".join(duplicates))
+          required = ["scofoxsystem", "scofoxModal", "scofoxForm", "scofoxThread", "openScofoxAssistant", "openScofoxSettings"]
+          missing = [item for item in required if item not in ids]
+          if missing:
+              raise SystemExit("Missing Scofox UI elements: " + ", ".join(missing))
+          PY
+          node --check /tmp/gemma-inline.js
+      - name: Confirm no browser-exposed Scofox secrets
+        run: |
+          ! grep -Eq 'SYSTEM_API_TOKEN|SCOFOX_API_TOKEN|Bearer [A-Za-z0-9._-]{20,}' deploy/gemma-android/cloudflare/public/index.html
