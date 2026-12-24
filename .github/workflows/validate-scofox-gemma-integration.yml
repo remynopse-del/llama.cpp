@@ -1,0 +1,43 @@
+name: Validate Scofox Gemma integration
+
+on:
+  push:
+    branches:
+      - feature/scofox-gemma-integration
+    paths:
+      - 'deploy/gemma-android/cloudflare/public/index.html'
+      - '.github/workflows/validate-scofox-gemma-integration.yml'
+  pull_request:
+    branches:
+      - feature/roleplay-mobile-ui
+    paths:
+      - 'deploy/gemma-android/cloudflare/public/index.html'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate inline browser JavaScript
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          html = Path("deploy/gemma-android/cloudflare/public/index.html").read_text(encoding="utf-8")
+          start = html.index("<script>") + len("<script>")
+          end = html.index("</script>", start)
+          Path("/tmp/gemma-inline.js").write_text(html[start:end], encoding="utf-8")
+          required = ['id="scofoxsystem"', 'id="scofoxModal"', 'id="scofoxForm"', 'id="scofoxThread"', 'id="openScofoxAssistant"', 'id="openScofoxSettings"', 'id="scofoxMemory"', 'id="saveScofoxMemory"', 'id="summarizeScofoxMemory"']
+          for item in required:
+              if item not in html:
+                  raise SystemExit("Missing Scofox UI element: " + item)
+          PY
+          node --check /tmp/gemma-inline.js
+      - name: Confirm no browser-exposed Scofox secrets
+        run: |
+          ! grep -Eq 'SYSTEM_API_TOKEN|SCOFOX_API_TOKEN|Bearer [A-Za-z0-9._-]{20,}|/v1/mobile/chat' deploy/gemma-android/cloudflare/public/index.html
