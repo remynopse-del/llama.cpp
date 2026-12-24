@@ -32,7 +32,7 @@ jobs:
           start = html.index("<script>") + len("<script>")
           end = html.index("</script>", start)
           Path("/tmp/gemma-inline.js").write_text(html[start:end], encoding="utf-8")
-          required = ['id="scofoxsystem"', 'id="scofoxModal"', 'id="scofoxForm"', 'id="scofoxThread"', 'id="openScofoxAssistant"', 'id="openScofoxSettings"']
+          required = ['id="scofoxsystem"', 'id="scofoxModal"', 'id="scofoxForm"', 'id="scofoxThread"', 'id="openScofoxAssistant"', 'id="openScofoxSettings"', 'id="scofoxMemory"', 'id="saveScofoxMemory"', 'id="summarizeScofoxMemory"']
           for item in required:
               if item not in html:
                   raise SystemExit("Missing Scofox UI element: " + item)
@@ -40,4 +40,4 @@ jobs:
           node --check /tmp/gemma-inline.js
       - name: Confirm no browser-exposed Scofox secrets
         run: |
-          ! grep -Eq 'SYSTEM_API_TOKEN|SCOFOX_API_TOKEN|Bearer [A-Za-z0-9._-]{20,}' deploy/gemma-android/cloudflare/public/index.html
+          ! grep -Eq 'SYSTEM_API_TOKEN|SCOFOX_API_TOKEN|Bearer [A-Za-z0-9._-]{20,}|/v1/mobile/chat' deploy/gemma-android/cloudflare/public/index.html
