@@ -1,0 +1,91 @@
+name: Deploy Gemma Stories preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/roleplay-mobile-ui
+    paths:
+      - 'deploy/gemma-android/cloudflare/**'
+      - '.github/workflows/deploy-gemma-stories-preview.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: deploy/gemma-android/cloudflare
+    steps:
+      - name: Check out Gemma Stories feature branch
+        uses: actions/checkout@v6
+        with:
+          ref: feature/roleplay-mobile-ui
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install pinned Wrangler
+        run: npm install --global wrangler@4.177.0
+
+      - name: Show Wrangler version
+        run: wrangler --version
+
+      - name: Check Worker and browser JavaScript syntax
+        run: |
+          set -euo pipefail
+          node --check src/index.js
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("public/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script>", html, re.IGNORECASE)
+          if not scripts:
+              raise SystemExit("No inline application script found in public/index.html")
+          Path("/tmp/gemma-stories-inline.js").write_text(scripts[-1], encoding="utf-8")
+          PY
+          node --check /tmp/gemma-stories-inline.js
+
+      - name: Validate preview Worker configuration
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler deploy --dry-run --name gemma-stories-preview
+
+      - name: Deploy preview Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler deploy --name gemma-stories-preview
+
+      - name: Smoke test deployed preview
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error https://gemma-stories-preview.scottscofox.workers.dev/api/health | tee /tmp/gemma-health.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("/tmp/gemma-health.json").read_text())
+          assert data.get("ok") is True, f"Health check failed: {data}"
+          assert data.get("model") == "@cf/google/gemma-4-26b-a4b-it", f"Unexpected chat model: {data}"
+          assert data.get("imageModel") == "@cf/black-forest-labs/flux-1-schnell", f"Unexpected image model: {data}"
+          PY
+          curl --fail --silent --show-error https://gemma-stories-preview.scottscofox.workers.dev/ -o /tmp/gemma-homepage.html
+          grep -q "Gemma Stories" /tmp/gemma-homepage.html
+          chat_status=$(curl --silent --show-error -o /tmp/gemma-chat-validation.json -w "%{http_code}" -H "content-type: application/json" -d '{}' https://gemma-stories-preview.scottscofox.workers.dev/api/chat)
+          test "$chat_status" = "400"
+          generate_status=$(curl --silent --show-error -o /tmp/gemma-image-validation.json -w "%{http_code}" -H "content-type: application/json" -d '{}' https://gemma-stories-preview.scottscofox.workers.dev/api/generate)
+          test "$generate_status" = "400"
+          reference_status=$(curl --silent --show-error -o /tmp/gemma-reference-validation.json -w "%{http_code}" -H "content-type: application/json" -d '{"prompt":"validation only","referenceImages":["not-an-image"]}' https://gemma-stories-preview.scottscofox.workers.dev/api/generate)
+          test "$reference_status" = "400"
+
+      - name: Publish preview URL
+        run: |
+          echo "## Gemma Stories preview" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "This is a separate preview Worker named gemma-stories-preview. The production Worker gemma-android-chat is not changed." >> "$GITHUB_STEP_SUMMARY"
+          echo "The preview Worker has no password protection." >> "$GITHUB_STEP_SUMMARY"
