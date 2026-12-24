@@ -36,6 +36,21 @@ jobs:
       - name: Show Wrangler version
         run: wrangler --version
 
+      - name: Check Worker and browser JavaScript syntax
+        run: |
+          set -euo pipefail
+          node --check src/index.js
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("public/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>", html, re.IGNORECASE)
+          if not scripts:
+              raise SystemExit("No inline application script found in public/index.html")
+          Path("/tmp/gemma-stories-inline.js").write_text(scripts[-1], encoding="utf-8")
+          PY
+          node --check /tmp/gemma-stories-inline.js
+
       - name: Validate preview Worker configuration
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
